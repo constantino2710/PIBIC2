@@ -56,6 +56,13 @@ interface PhotoAnalysisDialogProps {
   onAnalysisComplete: () => void;
 }
 
+interface BBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 interface Finding {
   id: string;
   category: string;
@@ -66,9 +73,7 @@ interface Finding {
   evidences: string[] | null;
   probable_causes: string[] | null;
   field_validations: string[] | null;
-  bbox: unknown;
-  field_validations: string[] | null;
-  bbox: { x: number; y: number; w: number; h: number } | null;
+  bbox: BBox | null;
 }
 
 interface RepairPlan {
@@ -140,7 +145,11 @@ export function PhotoAnalysisDialog({
         .eq("analysis_id", analysisId);
 
       if (findingsError) throw findingsError;
-      setFindings(findingsData || []);
+      const mappedFindings: Finding[] = (findingsData || []).map((f) => ({
+        ...f,
+        bbox: f.bbox as unknown as BBox | null,
+      }));
+      setFindings(mappedFindings);
 
       // Fetch repair plans
       const { data: plansData, error: plansError } = await supabase
