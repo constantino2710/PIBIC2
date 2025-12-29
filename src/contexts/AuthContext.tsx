@@ -29,19 +29,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
+  const clearAuthStorage = () => {
+    try {
+      // Supabase stores session in localStorage; if a stale refresh token exists,
+      // it can cause repeated "refresh_token_not_found" errors.
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (!key) continue;
+        if (key.startsWith("sb-") && key.includes("-auth-token")) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
-        // Handle token refresh errors by signing out
-        if (event === 'TOKEN_REFRESHED' && !session) {
-          setSession(null);
-          setUser(null);
-          setProfile(null);
-          setIsAdmin(false);
-          setIsLoading(false);
-          return;
-        }
-
+        // Only synchronous state updates here
         setSession(session);
         setUser(session?.user ?? null);
 
@@ -59,10 +66,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
 
     supabase.auth.getSession().then(({ data: { session }, error }) => {
-      // If there's an auth error (like invalid refresh token), clear state
       if (error) {
-        console.error("Session error:", error);
-        supabase.auth.signOut();
+        // Typical when a stale refresh token is present: refresh_token_not_found
+        clearAuthStorage();
+        supabase.auth.signOut({ scope: "local" });
+
         setSession(null);
         setUser(null);
         setProfile(null);
@@ -73,16 +81,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setSession(session);
       setUser(session?.user ?? null);
-      
+
       if (session?.user) {
         fetchProfile(session.user.id);
         checkAdminRole(session.user.id);
       } else {
         setIsLoading(false);
       }
-    }).catch((error) => {
-      console.error("Session fetch error:", error);
-      supabase.auth.signOut();
+    }).catch(() => {
+      clearAuthStorage();
+      supabase.auth.signOut({ scope: "local" });
       setSession(null);
       setUser(null);
       setProfile(null);
