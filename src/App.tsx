@@ -31,13 +31,14 @@ const App = () => (
               }
             />
             <Route
-              path="*"
+              path="/projects/:projectId"
               element={
                 <ProtectedRoute>
-                  <NotFound />
+                  <ProjectDetail />
                 </ProtectedRoute>
               }
             />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
       </TooltipProvider>
