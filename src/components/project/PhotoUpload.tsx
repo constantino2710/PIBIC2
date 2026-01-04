@@ -1,170 +1,73 @@
-import { useState, useCallback } from "react";
 import { Upload, ImagePlus, Loader2, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePhotoUploadViewModel } from "@/presentation/viewmodels/usePhotoUploadViewModel";
 
 interface PhotoUploadProps {
   inspectionId: string;
   onUploadComplete: () => void;
 }
 
-interface UploadingFile {
-  id: string;
-  file: File;
-  preview: string;
-  progress: number;
-  status: "pending" | "uploading" | "done" | "error";
-}
-
 export function PhotoUpload({ inspectionId, onUploadComplete }: PhotoUploadProps) {
-  const [isDragActive, setIsDragActive] = useState(false);
-  const [uploadingFiles, setUploadingFiles] = useState<UploadingFile[]>([]);
   const { user } = useAuth();
   const { toast } = useToast();
+  const { state, actions } = usePhotoUploadViewModel(
+    inspectionId,
+    user?.id || "",
+    onUploadComplete
+  );
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
+  const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsDragActive(true);
-  }, []);
+    actions.setDragActive(true);
+  };
 
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
+  const handleDragLeave = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsDragActive(false);
-  }, []);
-
-  const processFiles = async (files: FileList | File[]) => {
-    const imageFiles = Array.from(files).filter(file => 
-      file.type.startsWith("image/")
-    );
-
-    if (imageFiles.length === 0) {
-      toast({ title: "Selecione apenas arquivos de imagem", variant: "destructive" });
-      return;
-    }
-
-    const newUploadingFiles: UploadingFile[] = imageFiles.map(file => ({
-      id: crypto.randomUUID(),
-      file,
-      preview: URL.createObjectURL(file),
-      progress: 0,
-      status: "pending" as const,
-    }));
-
-    setUploadingFiles(prev => [...prev, ...newUploadingFiles]);
-
-    // Upload each file
-    for (const uploadFile of newUploadingFiles) {
-      await uploadSingleFile(uploadFile);
-    }
-
-    onUploadComplete();
+    actions.setDragActive(false);
   };
 
-  const uploadSingleFile = async (uploadFile: UploadingFile) => {
-    setUploadingFiles(prev => 
-      prev.map(f => f.id === uploadFile.id ? { ...f, status: "uploading" as const } : f)
-    );
-
-    try {
-      const fileExt = uploadFile.file.name.split(".").pop();
-      const fileName = `${user?.id}/${inspectionId}/${crypto.randomUUID()}.${fileExt}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("photos")
-        .upload(fileName, uploadFile.file, {
-          cacheControl: "3600",
-          upsert: false,
-        });
-
-      if (uploadError) throw uploadError;
-
-      // Get image dimensions
-      const dimensions = await getImageDimensions(uploadFile.file);
-
-      // Create photo record
-      const { error: dbError } = await supabase
-        .from("photos")
-        .insert({
-          inspection_id: inspectionId,
-          storage_path: fileName,
-          original_filename: uploadFile.file.name,
-          width_px: dimensions.width,
-          height_px: dimensions.height,
-        });
-
-      if (dbError) throw dbError;
-
-      setUploadingFiles(prev => 
-        prev.map(f => f.id === uploadFile.id ? { ...f, status: "done" as const, progress: 100 } : f)
-      );
-
-      // Remove from list after short delay
-      setTimeout(() => {
-        setUploadingFiles(prev => prev.filter(f => f.id !== uploadFile.id));
-        URL.revokeObjectURL(uploadFile.preview);
-      }, 1000);
-
-    } catch (error) {
-      console.error("Upload error:", error);
-      setUploadingFiles(prev => 
-        prev.map(f => f.id === uploadFile.id ? { ...f, status: "error" as const } : f)
-      );
-      toast({ title: `Erro ao enviar ${uploadFile.file.name}`, variant: "destructive" });
-    }
-  };
-
-  const getImageDimensions = (file: File): Promise<{ width: number; height: number }> => {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        resolve({ width: img.width, height: img.height });
-        URL.revokeObjectURL(img.src);
-      };
-      img.onerror = () => {
-        resolve({ width: 0, height: 0 });
-        URL.revokeObjectURL(img.src);
-      };
-      img.src = URL.createObjectURL(file);
-    });
-  };
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
+  const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsDragActive(false);
+    actions.setDragActive(false);
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      processFiles(e.dataTransfer.files);
-    }
-  }, [inspectionId]);
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      processFiles(e.target.files);
-      e.target.value = "";
+      try {
+        await actions.processFiles(e.dataTransfer.files);
+      } catch (error) {
+        if (error instanceof Error && error.message === "No image files selected") {
+          toast({ title: "Selecione apenas arquivos de imagem", variant: "destructive" });
+        } else {
+          toast({ title: "Erro ao enviar arquivo", variant: "destructive" });
+        }
+      }
     }
   };
 
-  const cancelUpload = (id: string) => {
-    setUploadingFiles(prev => {
-      const file = prev.find(f => f.id === id);
-      if (file) {
-        URL.revokeObjectURL(file.preview);
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      try {
+        await actions.processFiles(e.target.files);
+      } catch (error) {
+        if (error instanceof Error && error.message === "No image files selected") {
+          toast({ title: "Selecione apenas arquivos de imagem", variant: "destructive" });
+        } else {
+          toast({ title: "Erro ao enviar arquivo", variant: "destructive" });
+        }
       }
-      return prev.filter(f => f.id !== id);
-    });
+      e.target.value = "";
+    }
   };
 
   return (
     <Card>
       <CardContent className="pt-6">
         <div
-          className={`upload-zone ${isDragActive ? "active" : ""}`}
+          className={`upload-zone ${state.isDragActive ? "active" : ""}`}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
@@ -192,9 +95,9 @@ export function PhotoUpload({ inspectionId, onUploadComplete }: PhotoUploadProps
         </div>
 
         {/* Uploading Files Preview */}
-        {uploadingFiles.length > 0 && (
+        {state.uploadingFiles.length > 0 && (
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {uploadingFiles.map((file) => (
+            {state.uploadingFiles.map((file) => (
               <div 
                 key={file.id} 
                 className="relative rounded-lg overflow-hidden border bg-muted/50"
@@ -222,7 +125,7 @@ export function PhotoUpload({ inspectionId, onUploadComplete }: PhotoUploadProps
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      cancelUpload(file.id);
+                      actions.cancelUpload(file.id);
                     }}
                     className="absolute top-1 right-1 p-1 rounded-full bg-background/80 hover:bg-background"
                   >

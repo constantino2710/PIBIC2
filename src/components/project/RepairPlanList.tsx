@@ -1,14 +1,13 @@
 import { 
   Wrench, 
-  AlertTriangle, 
-  CheckCircle2,
+  AlertTriangle,
   Loader2,
   Package,
   HardHat,
   ListOrdered,
   Phone
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Accordion,
@@ -16,17 +15,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-
-interface RepairPlan {
-  id: string;
-  category_related: string;
-  objective: string;
-  steps: string[] | null;
-  materials: string[] | null;
-  equipment: string[] | null;
-  execution_risks: string[] | null;
-  when_to_call_pro: string | null;
-}
+import { RepairPlan } from "@/domain/entities/RepairPlan";
 
 interface RepairPlanListProps {
   plans: RepairPlan[];
@@ -90,9 +79,9 @@ export function RepairPlanList({ plans, isLoading }: RepairPlanListProps) {
               <div className="flex items-center gap-3 flex-1">
                 <Badge 
                   variant="outline" 
-                  className={categoryColors[plan.category_related] || ""}
+                  className={categoryColors[plan.categoryRelated] || ""}
                 >
-                  {categoryLabels[plan.category_related] || plan.category_related}
+                  {categoryLabels[plan.categoryRelated] || plan.categoryRelated}
                 </Badge>
                 <span className="text-sm font-medium text-left">
                   {plan.objective}
@@ -155,14 +144,14 @@ export function RepairPlanList({ plans, isLoading }: RepairPlanListProps) {
                 </div>
 
                 {/* Execution Risks */}
-                {plan.execution_risks && plan.execution_risks.length > 0 && (
+                {plan.executionRisks && plan.executionRisks.length > 0 && (
                   <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3">
                     <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
                       <AlertTriangle className="h-4 w-4 text-destructive" />
                       Riscos de Execução
                     </h4>
                     <ul className="text-sm text-muted-foreground space-y-1">
-                      {plan.execution_risks.map((risk, i) => (
+                      {plan.executionRisks.map((risk, i) => (
                         <li key={i} className="flex items-start gap-2">
                           <span className="text-destructive">•</span>
                           {risk}
@@ -173,14 +162,14 @@ export function RepairPlanList({ plans, isLoading }: RepairPlanListProps) {
                 )}
 
                 {/* When to call pro */}
-                {plan.when_to_call_pro && (
+                {plan.whenToCallPro && (
                   <div className="bg-info/10 border border-info/30 rounded-lg p-3">
                     <h4 className="text-sm font-medium mb-1 flex items-center gap-2">
                       <Phone className="h-4 w-4 text-info" />
                       Quando Chamar um Profissional
                     </h4>
                     <p className="text-sm text-muted-foreground">
-                      {plan.when_to_call_pro}
+                      {plan.whenToCallPro}
                     </p>
                   </div>
                 )}

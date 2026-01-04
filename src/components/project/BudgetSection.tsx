@@ -5,7 +5,7 @@ import {
   Info,
   Calculator
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -15,25 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-
-interface BudgetItem {
-  id: string;
-  description: string;
-  unit: string;
-  quantity_estimated: number;
-  quantity_confidence: number | null;
-  unit_price_brl: number | null;
-  subtotal_brl: number | null;
-  notes: string | null;
-}
-
-interface Budget {
-  id: string;
-  currency: string;
-  assumptions: string[] | null;
-  total: number | null;
-  items: BudgetItem[];
-}
+import { Budget } from "@/domain/entities/Budget";
 
 interface BudgetSectionProps {
   budget: Budget | null;
@@ -72,10 +54,10 @@ export function BudgetSection({ budget, isLoading }: BudgetSectionProps) {
   }
 
   const definedTotal = budget.items.reduce((acc, item) => {
-    return acc + (item.subtotal_brl || 0);
+    return acc + (item.subtotalBrl || 0);
   }, 0);
 
-  const hasUndefinedPrices = budget.items.some(item => item.unit_price_brl === null);
+  const hasUndefinedPrices = budget.items.some(item => item.unitPriceBrl === null);
 
   return (
     <div className="space-y-4">
@@ -157,17 +139,17 @@ export function BudgetSection({ budget, isLoading }: BudgetSectionProps) {
                   </TableCell>
                   <TableCell className="text-right">
                     <div>
-                      <span>{item.quantity_estimated.toLocaleString("pt-BR")}</span>
-                      {item.quantity_confidence && (
+                      <span>{item.quantityEstimated.toLocaleString("pt-BR")}</span>
+                      {item.quantityConfidence && (
                         <span className="text-xs text-muted-foreground ml-1">
-                          ({Math.round(item.quantity_confidence * 100)}%)
+                          ({Math.round(item.quantityConfidence * 100)}%)
                         </span>
                       )}
                     </div>
                   </TableCell>
                   <TableCell className="text-right">
-                    {item.unit_price_brl !== null ? (
-                      formatCurrency(item.unit_price_brl)
+                    {item.unitPriceBrl !== null ? (
+                      formatCurrency(item.unitPriceBrl)
                     ) : (
                       <Badge variant="secondary" className="font-normal">
                         A definir
@@ -175,8 +157,8 @@ export function BudgetSection({ budget, isLoading }: BudgetSectionProps) {
                     )}
                   </TableCell>
                   <TableCell className="text-right font-medium">
-                    {item.subtotal_brl !== null ? (
-                      formatCurrency(item.subtotal_brl)
+                    {item.subtotalBrl !== null ? (
+                      formatCurrency(item.subtotalBrl)
                     ) : (
                       <span className="text-muted-foreground">-</span>
                     )}

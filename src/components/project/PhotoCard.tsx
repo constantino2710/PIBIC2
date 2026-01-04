@@ -1,4 +1,3 @@
-import { useState, useEffect } from "react";
 import { 
   Eye, 
   Trash2, 
@@ -12,25 +11,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-
-interface Analysis {
-  id: string;
-  summary: string | null;
-  severity_overall: "leve" | "moderada" | "grave" | null;
-  risk_overall: "baixo" | "medio" | "alto" | null;
-  created_at: string;
-}
-
-interface Photo {
-  id: string;
-  storage_path: string;
-  original_filename: string;
-  created_at: string;
-  inspection_id: string;
-  analysis?: Analysis | null;
-}
+import { usePhotoCardViewModel } from "@/presentation/viewmodels/usePhotoCardViewModel";
+import { Photo } from "@/domain/entities/Photo";
 
 interface StatusInfo {
   label: string;
@@ -54,39 +37,20 @@ export function PhotoCard({
   onDelete,
   onAnalysisComplete 
 }: PhotoCardProps) {
-  const [imageUrl, setImageUrl] = useState<string>("");
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const { toast } = useToast();
+  const { state, actions } = usePhotoCardViewModel(photo, onAnalysisComplete);
   const StatusIcon = statusInfo.icon;
 
-  useEffect(() => {
-    const { data } = supabase.storage
-      .from("photos")
-      .getPublicUrl(photo.storage_path);
-    
-    setImageUrl(data.publicUrl);
-  }, [photo.storage_path]);
-
   const handleAnalyze = async () => {
-    setIsAnalyzing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("analyze-photo", {
-        body: { photoId: photo.id },
-      });
-
-      if (error) throw error;
-
+      await actions.analyze();
       toast({ title: "Análise concluída com sucesso!" });
-      onAnalysisComplete();
     } catch (error) {
-      console.error("Analysis error:", error);
       toast({ 
         title: "Erro ao analisar foto", 
         description: "Tente novamente em alguns instantes",
         variant: "destructive" 
       });
-    } finally {
-      setIsAnalyzing(false);
     }
   };
 
@@ -102,10 +66,10 @@ export function PhotoCard({
   return (
     <Card className="overflow-hidden card-hover group">
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-        {imageUrl ? (
+        {state.imageUrl ? (
           <img 
-            src={imageUrl} 
-            alt={photo.original_filename}
+            src={state.imageUrl} 
+            alt={photo.originalFilename}
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
             loading="lazy"
           />
@@ -119,7 +83,7 @@ export function PhotoCard({
         <div className="absolute top-2 left-2">
           <Badge 
             variant={statusInfo.variant}
-            className={`gap-1 ${photo.analysis?.severity_overall ? getSeverityClass(photo.analysis.severity_overall) : ""}`}
+            className={`gap-1 ${photo.analysis?.severityOverall ? getSeverityClass(photo.analysis.severityOverall) : ""}`}
           >
             <StatusIcon className="h-3 w-3" />
             {statusInfo.label}
@@ -153,8 +117,8 @@ export function PhotoCard({
       </div>
 
       <CardContent className="p-3">
-        <p className="text-sm font-medium truncate mb-2" title={photo.original_filename}>
-          {photo.original_filename}
+        <p className="text-sm font-medium truncate mb-2" title={photo.originalFilename}>
+          {photo.originalFilename}
         </p>
         
         {photo.analysis ? (
@@ -167,9 +131,9 @@ export function PhotoCard({
             variant="outline" 
             className="w-full gap-1.5"
             onClick={handleAnalyze}
-            disabled={isAnalyzing}
+            disabled={state.isAnalyzing}
           >
-            {isAnalyzing ? (
+            {state.isAnalyzing ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Analisando...
