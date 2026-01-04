@@ -1,15 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
-
-interface Finding {
-  id: string;
-  category: string;
-  subtype: string | null;
-  confidence: number | null;
-  severity: string;
-  risk: string;
-  bbox: { x: number; y: number; w: number; h: number } | null;
-}
+import { Finding } from "@/domain/entities/Finding";
 
 interface AnalyzedImageOverlayProps {
   imageUrl: string;

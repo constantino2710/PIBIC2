@@ -1,15 +1,10 @@
-import { useState, useEffect } from "react";
 import { 
-  X, 
-  AlertTriangle, 
-  CheckCircle2,
   Sparkles,
   Loader2,
   FileText,
   Wrench,
   DollarSign,
   Eye,
-  Target,
   Shield
 } from "lucide-react";
 import {
@@ -23,31 +18,13 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { usePhotoAnalysisViewModel } from "@/presentation/viewmodels/usePhotoAnalysisViewModel";
 import { AnalyzedImageOverlay } from "./AnalyzedImageOverlay";
 import { FindingsList } from "./FindingsList";
 import { RepairPlanList } from "./RepairPlanList";
 import { BudgetSection } from "./BudgetSection";
-
-interface Analysis {
-  id: string;
-  summary: string | null;
-  severity_overall: "leve" | "moderada" | "grave" | null;
-  risk_overall: "baixo" | "medio" | "alto" | null;
-  created_at: string;
-}
-
-interface Photo {
-  id: string;
-  storage_path: string;
-  original_filename: string;
-  created_at: string;
-  inspection_id: string;
-  width_px?: number;
-  height_px?: number;
-  analysis?: Analysis | null;
-}
+import { Photo } from "@/domain/entities/Photo";
 
 interface PhotoAnalysisDialogProps {
   photo: Photo;
@@ -56,172 +33,25 @@ interface PhotoAnalysisDialogProps {
   onAnalysisComplete: () => void;
 }
 
-interface BBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-interface Finding {
-  id: string;
-  category: string;
-  subtype: string | null;
-  confidence: number | null;
-  severity: string;
-  risk: string;
-  evidences: string[] | null;
-  probable_causes: string[] | null;
-  field_validations: string[] | null;
-  bbox: BBox | null;
-}
-
-interface RepairPlan {
-  id: string;
-  category_related: string;
-  objective: string;
-  steps: string[] | null;
-  materials: string[] | null;
-  equipment: string[] | null;
-  execution_risks: string[] | null;
-  when_to_call_pro: string | null;
-}
-
-interface Budget {
-  id: string;
-  currency: string;
-  assumptions: string[] | null;
-  total: number | null;
-  items: BudgetItem[];
-}
-
-interface BudgetItem {
-  id: string;
-  description: string;
-  unit: string;
-  quantity_estimated: number;
-  quantity_confidence: number | null;
-  unit_price_brl: number | null;
-  subtotal_brl: number | null;
-  notes: string | null;
-}
-
 export function PhotoAnalysisDialog({ 
   photo, 
   open, 
   onOpenChange,
   onAnalysisComplete 
 }: PhotoAnalysisDialogProps) {
-  const [imageUrl, setImageUrl] = useState<string>("");
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysisData, setAnalysisData] = useState<Analysis | null>(photo.analysis || null);
-  const [findings, setFindings] = useState<Finding[]>([]);
-  const [repairPlans, setRepairPlans] = useState<RepairPlan[]>([]);
-  const [budget, setBudget] = useState<Budget | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-
   const { toast } = useToast();
-
-  useEffect(() => {
-    const { data } = supabase.storage
-      .from("photos")
-      .getPublicUrl(photo.storage_path);
-    setImageUrl(data.publicUrl);
-  }, [photo.storage_path]);
-
-  useEffect(() => {
-    if (photo.analysis?.id) {
-      fetchAnalysisDetails(photo.analysis.id);
-    }
-  }, [photo.analysis?.id]);
-
-  const fetchAnalysisDetails = async (analysisId: string) => {
-    setIsLoading(true);
-    try {
-      // Fetch findings
-      const { data: findingsData, error: findingsError } = await supabase
-        .from("findings")
-        .select("*")
-        .eq("analysis_id", analysisId);
-
-      if (findingsError) throw findingsError;
-      const mappedFindings: Finding[] = (findingsData || []).map((f) => ({
-        ...f,
-        bbox: f.bbox as unknown as BBox | null,
-      }));
-      setFindings(mappedFindings);
-
-      // Fetch repair plans
-      const { data: plansData, error: plansError } = await supabase
-        .from("repair_plans")
-        .select("*")
-        .eq("analysis_id", analysisId);
-
-      if (plansError) throw plansError;
-      setRepairPlans(plansData || []);
-
-      // Fetch budget with items
-      const { data: budgetData, error: budgetError } = await supabase
-        .from("budgets")
-        .select(`
-          *,
-          budget_items (*)
-        `)
-        .eq("analysis_id", analysisId)
-        .maybeSingle();
-
-      if (budgetError) throw budgetError;
-      if (budgetData) {
-        setBudget({
-          ...budgetData,
-          items: budgetData.budget_items || []
-        });
-      }
-
-    } catch (error) {
-      console.error("Error fetching analysis details:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const { state, actions } = usePhotoAnalysisViewModel(photo, onAnalysisComplete);
 
   const handleAnalyze = async () => {
-    setIsAnalyzing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("analyze-photo", {
-        body: { photoId: photo.id },
-      });
-
-      if (error) throw error;
-
+      await actions.analyze();
       toast({ title: "Análise concluída com sucesso!" });
-      
-      // Refetch analysis
-      const { data: analysisResult, error: analysisError } = await supabase
-        .from("analyses")
-        .select("*")
-        .eq("photo_id", photo.id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (analysisError) throw analysisError;
-      
-      if (analysisResult) {
-        setAnalysisData(analysisResult);
-        await fetchAnalysisDetails(analysisResult.id);
-      }
-
-      onAnalysisComplete();
     } catch (error) {
-      console.error("Analysis error:", error);
       toast({ 
         title: "Erro ao analisar foto", 
         description: "Tente novamente em alguns instantes",
         variant: "destructive" 
       });
-    } finally {
-      setIsAnalyzing(false);
     }
   };
 
@@ -249,31 +79,31 @@ export function PhotoAnalysisDialog({
         <DialogHeader className="px-6 py-4 border-b flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
-              <DialogTitle className="text-lg">{photo.original_filename}</DialogTitle>
+              <DialogTitle className="text-lg">{photo.originalFilename}</DialogTitle>
               <p className="text-sm text-muted-foreground mt-1">
-                Enviado em {new Date(photo.created_at).toLocaleDateString("pt-BR")}
+                Enviado em {new Date(photo.createdAt).toLocaleDateString("pt-BR")}
               </p>
             </div>
-            {analysisData && (
+            {state.analysisData && (
               <div className="flex gap-2">
-                <Badge className={getSeverityClass(analysisData.severity_overall)}>
-                  Severidade: {analysisData.severity_overall || "N/A"}
+                <Badge className={getSeverityClass(state.analysisData.severityOverall)}>
+                  Severidade: {state.analysisData.severityOverall || "N/A"}
                 </Badge>
-                <Badge variant="outline" className={getRiskClass(analysisData.risk_overall)}>
-                  Risco: {analysisData.risk_overall || "N/A"}
+                <Badge variant="outline" className={getRiskClass(state.analysisData.riskOverall)}>
+                  Risco: {state.analysisData.riskOverall || "N/A"}
                 </Badge>
               </div>
             )}
           </div>
         </DialogHeader>
 
-        {!analysisData ? (
+        {!state.analysisData ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8">
             <div className="relative w-full max-w-md aspect-video rounded-lg overflow-hidden mb-6 bg-muted">
-              {imageUrl && (
+              {state.imageUrl && (
                 <img 
-                  src={imageUrl} 
-                  alt={photo.original_filename}
+                  src={state.imageUrl} 
+                  alt={photo.originalFilename}
                   className="w-full h-full object-cover"
                 />
               )}
@@ -286,9 +116,9 @@ export function PhotoAnalysisDialog({
               size="lg" 
               className="gap-2"
               onClick={handleAnalyze}
-              disabled={isAnalyzing}
+              disabled={state.isAnalyzing}
             >
-              {isAnalyzing ? (
+              {state.isAnalyzing ? (
                 <>
                   <Loader2 className="h-5 w-5 animate-spin" />
                   Analisando...
@@ -313,7 +143,7 @@ export function PhotoAnalysisDialog({
                 <span className="hidden sm:inline">Resumo</span>
               </TabsTrigger>
               <TabsTrigger value="findings" className="gap-1.5">
-                <Target className="h-4 w-4" />
+                <Eye className="h-4 w-4" />
                 <span className="hidden sm:inline">Achados</span>
               </TabsTrigger>
               <TabsTrigger value="repair" className="gap-1.5">
@@ -329,10 +159,10 @@ export function PhotoAnalysisDialog({
             <ScrollArea className="flex-1 p-6">
               <TabsContent value="image" className="mt-0 h-full">
                 <AnalyzedImageOverlay 
-                  imageUrl={imageUrl} 
-                  findings={findings}
-                  imageWidth={photo.width_px}
-                  imageHeight={photo.height_px}
+                  imageUrl={state.imageUrl} 
+                  findings={state.findings}
+                  imageWidth={photo.widthPx}
+                  imageHeight={photo.heightPx}
                 />
               </TabsContent>
 
@@ -346,7 +176,7 @@ export function PhotoAnalysisDialog({
                   </CardHeader>
                   <CardContent>
                     <p className="text-muted-foreground leading-relaxed">
-                      {analysisData.summary || "Análise concluída. Verifique os achados para mais detalhes."}
+                      {state.analysisData.summary || "Análise concluída. Verifique os achados para mais detalhes."}
                     </p>
                   </CardContent>
                 </Card>
@@ -368,15 +198,15 @@ export function PhotoAnalysisDialog({
               </TabsContent>
 
               <TabsContent value="findings" className="mt-0">
-                <FindingsList findings={findings} isLoading={isLoading} />
+                <FindingsList findings={state.findings} isLoading={state.isLoading} />
               </TabsContent>
 
               <TabsContent value="repair" className="mt-0">
-                <RepairPlanList plans={repairPlans} isLoading={isLoading} />
+                <RepairPlanList plans={state.repairPlans} isLoading={state.isLoading} />
               </TabsContent>
 
               <TabsContent value="budget" className="mt-0">
-                <BudgetSection budget={budget} isLoading={isLoading} />
+                <BudgetSection budget={state.budget} isLoading={state.isLoading} />
               </TabsContent>
             </ScrollArea>
           </Tabs>

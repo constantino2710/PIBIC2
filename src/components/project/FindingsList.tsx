@@ -2,10 +2,9 @@ import {
   AlertTriangle, 
   CheckCircle2, 
   Target,
-  Loader2,
-  ChevronDown
+  Loader2
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Accordion,
@@ -13,18 +12,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-
-interface Finding {
-  id: string;
-  category: string;
-  subtype: string | null;
-  confidence: number | null;
-  severity: string;
-  risk: string;
-  evidences: string[] | null;
-  probable_causes: string[] | null;
-  field_validations: string[] | null;
-}
+import { Finding } from "@/domain/entities/Finding";
 
 interface FindingsListProps {
   findings: Finding[];
@@ -105,7 +93,7 @@ export function FindingsList({ findings, isLoading }: FindingsListProps) {
       </div>
 
       <Accordion type="multiple" className="space-y-3">
-        {findings.map((finding, index) => (
+        {findings.map((finding) => (
           <AccordionItem 
             key={finding.id} 
             value={finding.id}
@@ -159,11 +147,11 @@ export function FindingsList({ findings, isLoading }: FindingsListProps) {
                 )}
 
                 {/* Probable Causes */}
-                {finding.probable_causes && finding.probable_causes.length > 0 && (
+                {finding.probableCauses && finding.probableCauses.length > 0 && (
                   <div>
                     <h4 className="text-sm font-medium mb-2">Causas Prováveis</h4>
                     <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">
-                      {finding.probable_causes.map((cause, i) => (
+                      {finding.probableCauses.map((cause, i) => (
                         <li key={i}>{cause}</li>
                       ))}
                     </ul>
@@ -171,14 +159,14 @@ export function FindingsList({ findings, isLoading }: FindingsListProps) {
                 )}
 
                 {/* Field Validations */}
-                {finding.field_validations && finding.field_validations.length > 0 && (
+                {finding.fieldValidations && finding.fieldValidations.length > 0 && (
                   <div className="bg-warning/10 border border-warning/30 rounded-lg p-3">
                     <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
                       <AlertTriangle className="h-4 w-4 text-warning" />
                       Validações em Campo Recomendadas
                     </h4>
                     <ul className="text-sm text-muted-foreground space-y-1">
-                      {finding.field_validations.map((validation, i) => (
+                      {finding.fieldValidations.map((validation, i) => (
                         <li key={i} className="flex items-start gap-2">
                           <span className="text-warning">•</span>
                           {validation}
