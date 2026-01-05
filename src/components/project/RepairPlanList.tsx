@@ -90,12 +90,24 @@ export function RepairPlanList({ plans, isLoading }: RepairPlanListProps) {
             </AccordionTrigger>
             <AccordionContent className="pb-4">
               <div className="space-y-4 pt-2">
+                {/* Professional Warning */}
+                <div className="bg-warning/10 border border-warning/30 rounded-lg p-3">
+                  <div className="flex gap-2">
+                    <AlertTriangle className="h-4 w-4 text-warning flex-shrink-0 mt-0.5" />
+                    <p className="text-sm text-muted-foreground">
+                      <strong className="text-warning">Atenção:</strong> As etapas abaixo são apenas orientativas. 
+                      Recomendamos fortemente que você <strong>contrate um profissional habilitado</strong> (engenheiro 
+                      ou técnico especializado) para executar os reparos. Não tente realizar sozinho.
+                    </p>
+                  </div>
+                </div>
+
                 {/* Steps */}
                 {plan.steps && plan.steps.length > 0 && (
                   <div>
                     <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
                       <ListOrdered className="h-4 w-4 text-primary" />
-                      Etapas de Execução
+                      Etapas de Execução (Orientativo)
                     </h4>
                     <ol className="list-decimal list-inside text-sm text-muted-foreground space-y-2">
                       {plan.steps.map((step, i) => (

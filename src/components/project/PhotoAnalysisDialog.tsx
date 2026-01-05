@@ -5,7 +5,8 @@ import {
   Wrench,
   DollarSign,
   Eye,
-  Shield
+  Shield,
+  Download
 } from "lucide-react";
 import {
   Dialog,
@@ -25,6 +26,7 @@ import { FindingsList } from "./FindingsList";
 import { RepairPlanList } from "./RepairPlanList";
 import { BudgetSection } from "./BudgetSection";
 import { Photo } from "@/domain/entities/Photo";
+import { generateAnalysisPDF } from "@/utils/pdfGenerator";
 
 interface PhotoAnalysisDialogProps {
   photo: Photo;
@@ -51,6 +53,37 @@ export function PhotoAnalysisDialog({
         title: "Erro ao analisar foto", 
         description: "Tente novamente em alguns instantes",
         variant: "destructive" 
+      });
+    }
+  };
+
+  const handleDownloadPDF = () => {
+    if (!state.analysisData) return;
+    
+    if (!state.budget || state.budget.items.length === 0) {
+      toast({
+        title: "Orçamento não disponível",
+        description: "A análise não possui orçamento. Tente analisar novamente.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      generateAnalysisPDF({
+        analysis: state.analysisData,
+        findings: state.findings,
+        repairPlans: state.repairPlans,
+        budget: state.budget,
+        photoFilename: photo.originalFilename,
+      });
+      toast({ title: "PDF gerado com sucesso!" });
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      toast({
+        title: "Erro ao gerar PDF",
+        description: "Tente novamente",
+        variant: "destructive",
       });
     }
   };
@@ -85,13 +118,22 @@ export function PhotoAnalysisDialog({
               </p>
             </div>
             {state.analysisData && (
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2">
                 <Badge className={getSeverityClass(state.analysisData.severityOverall)}>
                   Severidade: {state.analysisData.severityOverall || "N/A"}
                 </Badge>
                 <Badge variant="outline" className={getRiskClass(state.analysisData.riskOverall)}>
                   Risco: {state.analysisData.riskOverall || "N/A"}
                 </Badge>
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="gap-1.5 ml-2"
+                  onClick={handleDownloadPDF}
+                >
+                  <Download className="h-4 w-4" />
+                  <span className="hidden sm:inline">Baixar PDF</span>
+                </Button>
               </div>
             )}
           </div>

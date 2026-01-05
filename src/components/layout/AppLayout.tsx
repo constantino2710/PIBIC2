@@ -4,7 +4,6 @@ import {
   Building2, 
   ClipboardList, 
   LogOut, 
-  Settings, 
   User,
   DollarSign,
   ChevronDown,
@@ -95,11 +94,6 @@ export function AppLayout({ children }: AppLayoutProps) {
                     {isAdmin ? "Administrador" : "Usuário"}
                   </p>
                 </div>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigate("/settings")}>
-                  <Settings className="mr-2 h-4 w-4" />
-                  Configurações
-                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
                   <LogOut className="mr-2 h-4 w-4" />
