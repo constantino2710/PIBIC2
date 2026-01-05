@@ -184,6 +184,20 @@ export function BudgetSection({ budget, isLoading }: BudgetSectionProps) {
         </CardContent>
       </Card>
 
+      {/* Professional Warning */}
+      <Card className="bg-warning/10 border-warning/30">
+        <CardContent className="pt-4 pb-3">
+          <div className="flex gap-2">
+            <AlertTriangle className="h-4 w-4 text-warning flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-muted-foreground">
+              <strong className="text-warning">Atenção:</strong> Este orçamento é apenas uma estimativa. 
+              Contrate um <strong>profissional habilitado</strong> para fazer um orçamento detalhado 
+              e executar os reparos. Não tente realizar sozinho.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Disclaimer */}
       <Card className="bg-muted/50 border-dashed">
         <CardContent className="pt-4 pb-3">
