@@ -9,6 +9,7 @@ import { ProtectedRoute } from "@/components/common/ProtectedRoute";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import ProjectDetail from "./pages/ProjectDetail";
+import AdminCosts from "./pages/AdminCosts";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -37,6 +38,14 @@ const App = () => (
                 element={
                   <ProtectedRoute>
                     <ProjectDetail />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/costs"
+                element={
+                  <ProtectedRoute>
+                    <AdminCosts />
                   </ProtectedRoute>
                 }
               />
